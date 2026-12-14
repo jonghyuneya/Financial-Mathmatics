@@ -1,0 +1,200 @@
+% Insert after Part 4. Requires amsmath and graphicx.
+% Resolve results/... relative to this directory, or adapt the paths.
+\section{Parameterization and numerical implementation}
+
+We use the original IEF--TLT hedge. One IEF share is held and $x$ is
+the number of TLT shares per IEF share, with a negative position
+denoting a short. Time is in years on a 252-session clock and $u$ is
+in hedge shares per year. The original risk and trading costs enter
+the reward with negative signs:
+\[
+ f(x,u)=-\gamma\sigma^2(\beta_L+\beta_H x)^2-\lambda u^2,
+ \qquad g(x)=-\eta x^2 .
+\]
+The exploratory reward adds $-\kappa\log\pi(u\mid t,x)$, with
+$\kappa>0$. The Hull--White process is
+$dr_t=(\theta(t)-0.05r_t)\,dt+\sigma\,dW_t$ with the original
+curve calibration. Since $f$, $g$, and the inventory drift do not depend
+on $r$, simulation and regression use only the inventory. We freeze
+$(\beta_L,\beta_H,\sigma)$ separately at each lagged signal date.
+The saved five-session penalty is $\lambda=2.1246821\times10^{-6}$
+and $\gamma=1$. The terminal inventory penalty follows the original
+rolling schedule, with $\eta=0$ if 63 sessions do not reach the sample
+end and $\eta=\sqrt{\lambda}\sigma|\beta_H|$ otherwise.
+
+\begin{center}
+\begin{tabular}{lrrrrr}
+Execution date & $\beta_L$ & $\beta_H$ & $\sigma$ & $\eta$ & Sessions \\
+\hline
+2022-03-31 & $-6.351$ & $-13.772$ & .005334 & 0 & 63 \\
+2024-05-31 & $-5.081$ & $-7.928$ & .001691 & 0 & 63 \\
+2025-11-28 & $-5.485$ & $-7.932$ & .003826 & $4.424\times10^{-5}$ & 22
+\end{tabular}
+\end{center}
+
+\paragraph{Actor, critic, and episodic updates.}
+Let $x_*=-\beta_L/\beta_H$, $X=0.5$,
+$\tau=\sqrt{\lambda/\gamma}/(\sigma|\beta_H|)$,
+$C=\lambda X^2/\tau$, $y=(x-x_*)/X$, and $s=(T-t)/\tau$.
+In these coordinates the running cost is $y^2+v^2$ per scaled
+time unit, with $u=(X/\tau)v$. We use continuous piecewise-linear
+functions $A,B,D,P,L$ of $s$, with knots
+$0, .25, .5, .75, 1, 1.5, 2, 3, 4, 6, 9, 13, 20$ restricted to
+$[0,T/\tau)$ and with $T/\tau$ appended. The value and policy in
+original units are
+\begin{align*}
+ J_\phi(t,x)&=-\eta x^2+(T-t)d_\kappa
+     +C\min(1,s)[A(s)y^2+B(s)y+D(s)],\\
+ m_\psi(t,x)&=(X/\tau)[P(s)y+L(s)],\qquad
+ u\mid t,x\sim\mathcal{N}\!\left(m_\psi(t,x),\frac{\kappa}{2\lambda}\right),\\
+ q_\psi(t,x,u)&=-\lambda(u-m_\psi(t,x))^2-d_\kappa,\qquad
+ d_\kappa=\frac{\kappa}{2}\log\!\left(\frac{\pi\kappa}{\lambda}\right).
+\end{align*}
+This is a quadratic critic and an affine policy mean in $x$.
+The taper enforces $J_\phi(T,x)=g(x)$ exactly. The analytic shift
+uses only the Gaussian normalization. All trainable knot weights start
+at zero.
+
+Each episode ends at $T$. At each Euler step we draw an action from the
+policy and set $x_{j+1}=x_j+u_j\Delta t$. For a sampled episode and
+each sampled time $k$, the terminal martingale increment is
+\[
+ G_k=g(x_N)-J_\phi(t_k,x_k)+
+     \sum_{j=k}^{N-1}[f(x_j,u_j)-q_\psi(t_j,x_j,u_j)]\Delta t .
+\]
+With $M$ sampled time points in a minibatch, the loss is
+$\mathcal L=(2M)^{-1}\sum G_k^2$. We take simultaneous Adam steps
+for both parameter blocks using the loss on $G_k/C$.
+When differentiating we fix sampled inventories, actions, and rewards:
+\[
+ \partial_\phi G_k=-\partial_\phi J_\phi(t_k,x_k),\qquad
+ \partial_\psi G_k=-2\lambda\sum_{j=k}^{N-1}
+ (u_j-m_\psi(t_j,x_j))\,\partial_\psi m_\psi(t_j,x_j)\,\Delta t .
+\]
+The actor gradient accumulates the prefix sum of residuals at each
+action time. There is no differentiation through Euler transitions.
+The deterministic shift in $J_\phi$ cancels the corresponding term
+in the discrete sum, so the code can evaluate the adjusted residual
+in scaled coordinates without subtracting large constants.
+
+The main grid uses $\Delta t=1/1008$ years (four substeps per session),
+5,000 updates of 48 episodes (240,000 episodes per run), and seeds
+1729, 2718, 3141. Initial $y$ is uniform on $[-1,1]$. One quarter
+of the pairs start at time zero and the rest draw a uniform grid start.
+Episodes in a pair share their starting state and time and use opposite
+Gaussian innovations. Each episode marginal follows the Gaussian policy.
+Adam uses initial actor and critic learning rates .025 and .015,
+moments .9 and .999, and $\epsilon=10^{-8}$. A cosine schedule
+decays both rates to 12\% of their initial values.
+
+\paragraph{Benchmarks and validation.}
+We solve the original positive-cost Riccati system after training and
+negate its value for comparison in reward units. The rate is
+$u^*=-(2ax+b)/(2\lambda)$ for cost $ax^2+bx+c$.
+The entropy maximization adds $d_\kappa$ to the Hamiltonian, so the
+continuous exploratory optimum is shifted by $(T-t)d_\kappa$ and
+has the same mean as the original control. We subtract this shift
+before comparing values. The Euler implementation still incurs a
+finite-step cost from random inventory deviations.
+
+The grid uses six held-out initial inventories in scaled coordinates
+$(-1.4,-.83,-.27,.38,.91,1.4)$, including two outside the training
+support. The control and value errors use the Cartesian product of
+these inventories with all preterminal times. Relative RMSE divides
+rate RMSE by the RMS HJB rate on this grid. The terminal value is
+checked separately. We also run 192 independent episodes from each
+held-out inventory and evaluate their residuals after training.
+
+\begin{center}
+\small
+\begin{tabular}{lrrrrrr}
+Date & $10^6\kappa$ & Policy SD & Rate RMSE & Rate MAE &
+ Rel. RMSE (\%) & $10^6$ Value RMSE \\
+\hline
+\input{results/metrics_rows.tex}
+\end{tabular}
+\end{center}
+The table averages the RMSE and MAE over the three training seeds and
+reports the minimum and maximum relative RMSE. The rate columns are
+in hedge shares per year. At $\kappa=2\times10^{-6}$ the seed-average
+held-out residual RMSEs were $3.26\times10^{-9}$, $3.06\times10^{-9}$,
+and $3.79\times10^{-8}$ in date order. The corresponding final batch
+losses were $2.79\times10^{-17}$, $2.34\times10^{-18}$, and
+$4.41\times10^{-16}$ in original squared reward units.
+
+\begin{center}
+\includegraphics[width=.48\linewidth]{results/figures/policy_distribution.png}
+\includegraphics[width=.48\linewidth]{results/figures/policy_error.png}\\
+\includegraphics[width=.48\linewidth]{results/figures/training_loss.png}
+\includegraphics[width=.48\linewidth]{results/figures/value_error.png}
+\end{center}
+The plots use seed 1729 on 2022-03-31. Policy densities at $t=0$
+and errors over time use the fixed in-grid inventory
+$x=x_*-1.4X\simeq-1.1611$. Density coordinates are measured
+relative to the HJB rate at $t=0$.
+
+\paragraph{Objective functional.}
+We propagate the first two inventory moments through the Euler
+recursion to compute expected risk, trading, and terminal costs.
+The table averages over the six held-out starts and three seeds.
+The last column gives $-\mathbb E[\text{cost}]+
+\kappa T\tfrac12\log(2\pi e\,\kappa/(2\lambda))$ for Gaussian
+execution. The Euler HJB feedback column evaluates continuous HJB
+feedback on the same grid, so the learned Euler policy can have a
+slightly lower discretized cost.
+
+\begin{center}
+\small
+\begin{tabular}{lrrrrrr}
+Date & $10^6\kappa$ & HJB & Euler HJB & RL mean & RL Gaussian &
+ Reg. reward \\
+\hline
+\input{results/cost_rows.tex}
+\end{tabular}
+\end{center}
+Cost and reward columns are in units of $10^{-6}$. Across temperatures,
+the widening of the policy increases Gaussian execution cost. Changes
+in the learned mean are smaller than the variation across seeds on the
+first date. The regularized reward varies with the entropy coefficient
+and therefore scores a different objective at each temperature.
+
+\paragraph{Historical replay.}
+We refit a separate fixed-coefficient policy on each of the final five
+execution dates (2025-12-23 through 2025-12-30) with
+$\kappa=2\times10^{-6}$ and seed 1729. All paths start from the same
+saved HJB inventory. For each execution session we freeze the
+beginning feedback coefficients as in the original replay and integrate
+the affine inventory drift. Mean execution uses the fitted drift.
+Stochastic execution adds one Gaussian rate shock held for the session,
+with 250 paths and execution seed 8162. The position is set at the
+execution close and earns next-session cash-inclusive P\&L. Turnover
+uses absolute shares traded times TLT close, divided by the original
+IEF reference close, includes final liquidation, and incurs 2 bp.
+Saved HJB P\&L and turnover reconcile to within $10^{-12}$ daily.
+Cumulative net P\&L was 12.597 bp for HJB and 12.483 bp for RL mean.
+Gaussian execution averaged 12.482 bp, with empirical 2.5th and 97.5th
+percentiles of about 11.93 and 13.09 bp across shocks on this same market
+path. This short replay tests accounting and execution sensitivity.
+
+\paragraph{Convergence and limitations.}
+The initial independent-sampling pilot (76,800 episodes) had 69.29\%
+relative policy RMSE and $2.49\times10^{-5}$ value RMSE at the middle
+temperature on 2022-03-31. Pairing innovations and increasing the
+training budget reduced these to 5.97\% and $8.03\times10^{-7}$ for
+the same seed. Using eight rather than four substeps per session in the
+paired run gave 8.53\% policy RMSE and $6.10\times10^{-7}$ value RMSE.
+A separate run of 20,000 updates (960,000 episodes) per seed on the
+original grid at the middle temperature reduced the first date's
+three-seed policy RMSE range from 5.97--11.16\% to 2.81--2.85\%.
+The finer grid alone did not improve the rate estimate at the original
+training budget.
+The longer scaled horizon of the first date and the decay of inventories
+toward the low-risk position reduce off-path policy identification.
+A small on-policy residual can coexist with a visibly biased policy on
+the common inventory grid. HJB directly solves the known model's
+Riccati system. The actor--critic learns from simulated inventory
+transitions and rewards and demonstrates martingale-based policy
+identification under exploration. Here exact model inputs and
+quadratic structure make HJB simpler and more accurate. The results
+do not establish gains for unknown dynamics or out-of-sample market
+hedging.

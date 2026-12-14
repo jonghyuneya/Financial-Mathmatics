@@ -1,0 +1,2 @@
+"run","execution_date","kappa","seed","policy_rmse","policy_mae","relative_policy_rmse","value_rmse","value_mae","heldout_residual_rmse","heldout_residual_mean","gaussian_sd","scale_tau","scale_cost","center_inventory"
+"2022-03-31_k0.000002_s1729","2022-03-31","0.000002","1729","1.40296774181981","1.00922261018417","0.0597065721178516","8.03301812460358E-07","6.04968369782399E-07","5.52408147618818E-09","6.03031764929037E-10","0.686045657444944","0.0198412698412698","2.6770994558315E-05","-0.461111774678937"

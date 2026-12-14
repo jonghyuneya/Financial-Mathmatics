@@ -1,0 +1,47 @@
+{
+    "execution_dates":  [
+                            "2022-03-31"
+                        ],
+    "seeds":  [
+                  1729
+              ],
+    "kappas":  [
+                   0.000002
+               ],
+    "substeps_per_session":  8,
+    "updates":  5000,
+    "batch_episodes":  48,
+    "critic_lr":  0.015,
+    "actor_lr":  0.025,
+    "antithetic":  true,
+    "inventory_scale":  0.5,
+    "train_centered_inventory_bounds":  [
+                                            -1.0,
+                                            1.0
+                                        ],
+    "heldout_centered_inventory":  [
+                                       -1.4,
+                                       -0.83,
+                                       -0.27,
+                                       0.38,
+                                       0.91,
+                                       1.4
+                                   ],
+    "remaining_time_knots":  [
+                                 0,
+                                 0.25,
+                                 0.5,
+                                 0.75,
+                                 1,
+                                 1.5,
+                                 2,
+                                 3,
+                                 4,
+                                 6,
+                                 9,
+                                 13,
+                                 20
+                             ],
+    "evaluation_episodes_per_inventory":  192,
+    "log_every":  50
+}
