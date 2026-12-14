@@ -1,8 +1,8 @@
-# Continuous-time RL for the Original IEF–TLT HJB
+# 기말과제 / Final Assignment — Continuous-Time RL for IEF–TLT Hedging
 
 Final assignment (Parts 1–5) · [한국어](translations/final_assignment.ko.md) · [English](translations/final_assignment.en.md)
 
-This directory implements Part 5 of the final assignment. The supplied assignment states the requirements for Parts 1–5. It leaves the specific Part 4 update to the author. The implemented terminal-tail martingale residual, loss, and fixed-sample gradients are stated in [section5.tex](section5.tex).
+This directory implements Part 5 of the final assignment. The actor–critic uses the Part 4 episodic residual with fixed-sample gradients, as documented in [section5.tex](section5.tex). The [Hull–White calibration, Original HJB, and baseline replay](../treasury_etf_hedging/README.md) live in the midterm project. The RL scripts read its saved outputs and write their own experiment and replay results here.
 
 ## Reproduction
 

@@ -1,6 +1,8 @@
-# Continuous-time optimal hedging of Treasury ETFs
+# 중간과제 / Midterm Assignment — Hull–White IEF–TLT Hedging
 
 The report studies whether trading-rate control improves the historical hedge of one IEF share with a short TLT position. The project includes raw Treasury and ETF source snapshots and reproduces the LaTeX tables, five vector figures, and daily strategy ledger.
+
+The [final assignment](../continuous_time_rl/README.md) builds on the saved calibration and replay outputs here. Its actor–critic code and RL results are in the separate final-assignment directory.
 
 From this directory, with Python 3.11 or newer, XeLaTeX and the Malgun Gothic font installed, run
 

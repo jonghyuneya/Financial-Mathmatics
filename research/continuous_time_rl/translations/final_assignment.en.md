@@ -1,4 +1,4 @@
-# Continuous-Time Reinforcement Learning
+# Final Assignment — Continuous-Time Reinforcement Learning for IEF–TLT Hedging
 
 **Extending the Hull–White continuous-time IEF–TLT hedging problem**
 
