@@ -1,5 +1,7 @@
 # Continuous-time RL for the Original IEF–TLT HJB
 
+Final assignment (Parts 1–5) · [한국어](translations/final_assignment.ko.md) · [English](translations/final_assignment.en.md)
+
 This directory implements Part 5 of the final assignment. The supplied assignment states the requirements for Parts 1–5. It leaves the specific Part 4 update to the author. The implemented terminal-tail martingale residual, loss, and fixed-sample gradients are stated in [section5.tex](section5.tex).
 
 ## Reproduction
